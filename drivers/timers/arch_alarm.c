@@ -118,6 +118,9 @@ static void ndelay_accurate(unsigned long nanoseconds)
 static void oneshot_callback(FAR struct oneshot_lowerhalf_s *lower,
                              FAR void *arg)
 {
+#ifdef CONFIG_HRTIMER
+  nxsched_process_hrtimer();
+#else
   clock_t now;
 
   ONESHOT_TICK_CURRENT(g_oneshot_lower, &now);
@@ -138,6 +141,7 @@ static void oneshot_callback(FAR struct oneshot_lowerhalf_s *lower,
     }
 
   ONESHOT_TICK_ABSOLUTE(g_oneshot_lower, now + 1);
+#  endif
 #endif
 }
 
@@ -366,6 +370,18 @@ int weak_function up_alarm_tick_cancel(FAR clock_t *ticks)
  *   non-reentrancy.
  *
  ****************************************************************************/
+
+int weak_function up_alarm_start(const struct timespec *ts)
+{
+  int ret = -EAGAIN;
+
+  if (g_oneshot_lower != NULL)
+    {
+      ret = ONESHOT_ABSOLUTE(g_oneshot_lower, ts);
+    }
+
+  return ret;
+}
 
 #ifdef CONFIG_SCHED_TICKLESS
 int weak_function up_alarm_tick_start(clock_t ticks)
