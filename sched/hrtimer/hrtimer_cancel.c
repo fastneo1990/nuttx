@@ -138,3 +138,47 @@ int hrtimer_cancel(FAR hrtimer_t *hrtimer)
   spin_unlock_irqrestore(&g_hrtimer_spinlock, flags);
   return ret;
 }
+
+/****************************************************************************
+ * Name: hrtimer_cancel_sync
+ *
+ * Description:
+ *   Cancel a high-resolution timer and wait synchronously until the timer
+ *   becomes inactive.
+ *
+ *   This function first calls hrtimer_cancel() to request cancellation of
+ *   the timer.  If the timer callback is currently executing, this function
+ *   will wait until the callback has completed and the timer state has
+ *   transitioned to HRTIMER_STATE_INACTIVE.
+ *
+ *   This function may sleep and must not be called from interrupt context.
+ *
+ * Input Parameters:
+ *   hrtimer - Pointer to the high-resolution timer instance to cancel.
+ *
+ * Returned Value:
+ *   OK (0) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int hrtimer_cancel_sync(FAR hrtimer_t *hrtimer)
+{
+  int ret;
+
+  DEBUGASSERT(hrtimer != NULL);
+
+  ret = hrtimer_cancel(hrtimer);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* Wait until the timer becomes inactive */
+
+  while (hrtimer->state != HRTIMER_STATE_INACTIVE)
+    {
+      nxsched_ticksleep(5);
+    }
+
+  return OK;
+}
